@@ -18,13 +18,14 @@ struct NoteReviewPopoverView: View {
 
     private var noteItems: [NoteReviewItem] {
         review.notes.flatMap { note in
-            NoteTextList.decode(note.note).enumerated().map { index, markdown in
+            let decoded = NoteTextList.items(note.note)
+            return decoded.enumerated().map { index, item in
                 NoteReviewItem(
-                    id: "\(note.id)#\(index)#\(NoteTextList.decode(note.note).count)",
+                    id: "\(note.id)#\(index)#\(decoded.count)",
                     noteId: note.id,
                     itemIndex: index,
-                    itemCount: NoteTextList.decode(note.note).count,
-                    markdown: markdown,
+                    itemCount: decoded.count,
+                    item: item,
                     createdAt: note.createdAt
                 )
             }
@@ -125,8 +126,8 @@ struct NoteReviewPopoverView: View {
                         .buttonStyle(.plain)
                         .help("删除这条笔记")
                     }
-                    ReadableNoteBody(
-                        markdown: item.markdown,
+                    NoteEntryBody(
+                        item: item.item,
                         minLineLimit: 3,
                         onSaveWithPreviousText: { text, previousText in
                             onSaveItem(item.noteId, item.itemIndex, text, previousText, item.itemCount)
@@ -200,7 +201,7 @@ private struct NoteReviewItem: Identifiable {
     let noteId: String
     let itemIndex: Int
     let itemCount: Int
-    let markdown: String
+    let item: NoteBodyItem
     let createdAt: Int64
 }
 

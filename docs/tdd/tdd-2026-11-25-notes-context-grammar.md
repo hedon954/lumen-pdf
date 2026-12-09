@@ -8,6 +8,7 @@ predecessor:
   - tdd/tdd-2026-11-23-reader-context-viewport.md
 successor:
   - tdd/tdd-2026-11-26-selection-span.md
+  - tdd/tdd-2026-12-09-outline-grammar-notes.md
 ---
 
 # 笔记展示、临时选区、完整语境与语法树
@@ -29,10 +30,10 @@ successor:
 | `TranslationSelectionEmphasisView` | 临时选区的浮起外观。不写 PDF 标注，点击穿透。 |
 | `PDFHighlightAnnotationFactory` | 已保存高亮继续用系统黄。这里不改。 |
 | `SentenceChunk` | 增加 `role`、`explanation` 与 `children`。`original` 是这一层盖住的连续原文。`explanation` 只写一句作用。 |
-| `GrammarTree` | 纯函数：丢掉空节点、限制深度、要求子片段落在父片段内。不把扁平列表猜成树，也不补造下一层。 |
+| `GrammarTree` | 纯函数：丢掉空节点、限制深度、要求子片段落在父片段内。不把扁平列表猜成树，也不补造下一层。后续修订：不补未分析的句子；一个从句被拆成三个及以上单词叶子时，这些叶子整组丢掉，见 [tdd-2026-12-09-outline-grammar-notes.md](tdd-2026-12-09-outline-grammar-notes.md)。 |
 | `DEFAULT_SENTENCE_PROMPT_TEMPLATE` 与 `PromptTemplateDefaults` | 同一套树状 JSON。未改过的内置模板随 `templateRevision` 升级；用户改过的模板不静默覆盖。 |
 
-SwiftUI 视图仍不调用 `BridgeService`。笔记存储、高亮合并和单词模式响应结构不变。
+SwiftUI 视图仍不调用 `BridgeService`。笔记存储、高亮合并和单词模式响应结构不变。后续修订：AI 解释的笔记增加用户与助手两种角色，见 [tdd-2026-12-09-outline-grammar-notes.md](tdd-2026-12-09-outline-grammar-notes.md)。
 
 ## 关键规则
 

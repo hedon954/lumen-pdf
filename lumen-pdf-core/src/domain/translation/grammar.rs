@@ -44,8 +44,31 @@ fn normalize_node(mut node: SentenceChunk, depth: usize) -> Option<SentenceChunk
         }
     }
     children.sort_by_key(|child| parent.find(child.original.trim()).unwrap_or(usize::MAX));
-    node.children = children;
+    node.children = drop_word_slot_split(children);
     Some(node)
+}
+
+/// A clause split into 主语 / 谓语 / 宾语 / 状语 is a list of short leaves.
+/// Three or more of those are a word-by-word partition, not a reading aid.
+fn drop_word_slot_split(children: Vec<SentenceChunk>) -> Vec<SentenceChunk> {
+    let slots = children.iter().filter(|child| is_word_slot(child)).count();
+    if slots < 3 {
+        return children;
+    }
+    children
+        .into_iter()
+        .filter(|child| !is_word_slot(child))
+        .collect()
+}
+
+fn is_word_slot(node: &SentenceChunk) -> bool {
+    node.children.is_empty() && content_words(&node.original) <= 3
+}
+
+fn content_words(text: &str) -> usize {
+    text.split_whitespace()
+        .filter(|word| word.chars().any(char::is_alphabetic))
+        .count()
 }
 
 #[cfg(test)]
@@ -116,5 +139,46 @@ mod tests {
     fn a_simple_leaf_has_no_children() {
         let tree = GrammarTree::normalize(vec![chunk("He left.", vec![])]);
         assert!(tree[0].children.is_empty());
+    }
+
+    #[test]
+    fn drops_a_clause_split_into_subject_verb_and_object() {
+        let clause = "as no data ever leaves our machine";
+        let tree = GrammarTree::normalize(vec![chunk(
+            clause,
+            vec![
+                chunk("no data", vec![]),
+                chunk("ever", vec![]),
+                chunk("leaves", vec![]),
+                chunk("our machine", vec![]),
+            ],
+        )]);
+        assert_eq!(tree.len(), 1);
+        assert_eq!(tree[0].original, clause);
+        assert!(tree[0].children.is_empty());
+    }
+
+    #[test]
+    fn keeps_a_clause_beside_two_short_objects() {
+        let sentence = "Organizations must distinguish managerial activities from those";
+        let tree = GrammarTree::normalize(vec![chunk(
+            sentence,
+            vec![
+                chunk("those", vec![]),
+                chunk("managerial activities", vec![]),
+            ],
+        )]);
+        assert_eq!(tree[0].children.len(), 2);
+    }
+
+    #[test]
+    fn keeps_only_the_hard_sentence_the_model_returned() {
+        let tree = GrammarTree::normalize(vec![chunk(
+            "Suppose a diagram stays accurate when it is created.",
+            vec![chunk("when it is created", vec![])],
+        )]);
+        assert_eq!(tree.len(), 1);
+        assert_eq!(tree[0].children.len(), 1);
+        assert_eq!(tree[0].children[0].original, "when it is created");
     }
 }

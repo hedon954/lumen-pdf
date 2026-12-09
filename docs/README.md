@@ -65,6 +65,7 @@ PRD 记录**用户可感知的行为与验收标准**。TDD 记录**如何实现
 | v1.0.39 | 2026-11-27 | 书架 | [prd-2026-11-27-library-shelves.md](prd/prd-2026-11-27-library-shelves.md) | [tdd-2026-11-27-library-shelves.md](tdd/tdd-2026-11-27-library-shelves.md) |
 | v1.0.40 | 2026-11-27 | 文库与阅读切换 | [prd-2026-11-27-library-tabs.md](prd/prd-2026-11-27-library-tabs.md) | [tdd-2026-11-27-library-tabs.md](tdd/tdd-2026-11-27-library-tabs.md) |
 | v1.0.40 | 2026-11-27 | 设置窗口侧栏开关 | [prd-2026-11-27-settings-sidebar-toggle.md](prd/prd-2026-11-27-settings-sidebar-toggle.md) | [tdd-2026-11-27-settings-sidebar-toggle.md](tdd/tdd-2026-11-27-settings-sidebar-toggle.md) |
+| v1.0.41 | 2026-12-09 | 目录、语法、音标、笔记气泡与浮窗 | [prd-2026-12-09-outline-grammar-notes.md](prd/prd-2026-12-09-outline-grammar-notes.md) | [tdd/tdd-2026-12-09-outline-grammar-notes.md](tdd/tdd-2026-12-09-outline-grammar-notes.md) |
 
 未单独成对的发布：
 
@@ -89,6 +90,7 @@ v1.0.15 公共窗口外壳
   → v1.0.36 空笔记不再显示按钮；跨页同一划线一个按钮；浮窗可拖出窗口；点其他应用不关闭
   → v1.0.37 临时翻译选区改为浮起的亮黄标牌，不再与已保存黄高亮共用系统黄
   → v1.0.38 语境只覆盖选区碰到的句子；滚动和缩放时翻译浮窗跟着选区走
+  → v1.0.41 目录跳到书签所在行；拖动手柄与鼠标位移一致；生成中的滚动不关浮窗
 ```
 
 v1.0.21 曾要求内容变高后重新换边避让；2026-08-20 修订为「首次位置固定」，以 v1.0.15 的稳定方向为优先体验。
@@ -107,6 +109,7 @@ v1.0.2 笔记 + 划线
   → v1.0.30 ⌘F 搜索自动聚焦，笔记结果恢复完整单页或跨页选区
   → unreleased 邻近新划线不再抹掉未选中的旧行
   → unreleased 笔记保存逐页选区，跨页划线可重启恢复
+  → v1.0.41 保存 AI 解释时带上用户提问，笔记里右为用户、左为 AI
 ```
 
 ### 划线与高亮
@@ -144,6 +147,7 @@ v1.0.12 / v1.0.13 导读进入 Inspector
   → v1.0.31 译文 JSON 闭合或 finish_reason / [DONE] 后结束流式，词典音标最多等 1.5 秒
   → v1.0.37 残缺选区先补成整句再分析；语法按递归结构一次展开整棵树
   → v1.0.38 整句选区不再并进相邻句；跨页选区保留上一页文字
+  → v1.0.41 音标只来自词典，查不到就留空；语法拆解只分析长难句，停在从句
 ```
 
 ### 文库

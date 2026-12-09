@@ -965,7 +965,12 @@ struct PDFKitView: NSViewRepresentable {
                   let page  = pdfView.document?.page(at: idx)
             else { return }
             cancelPendingViewportRestore()
-            pdfView.go(to: page)
+            if let pointY = notification.userInfo?["pointY"] as? Double {
+                let destination = PDFDestination(page: page, at: NSPoint(x: 0, y: CGFloat(pointY)))
+                pdfView.go(to: destination)
+            } else {
+                pdfView.go(to: page)
+            }
         }
 
         // MARK: Vocab highlights

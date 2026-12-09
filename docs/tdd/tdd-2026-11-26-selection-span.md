@@ -5,6 +5,8 @@ prd: prd/prd-2026-11-26-selection-span.md
 predecessor:
   - tdd/tdd-2026-11-23-reader-context-viewport.md
   - tdd/tdd-2026-11-25-notes-context-grammar.md
+successor:
+  - tdd/tdd-2026-12-09-outline-grammar-notes.md
 ---
 
 # 选区就是要翻译的那段文字
@@ -38,7 +40,7 @@ PDF 里没有句子。顺序固定为：先确定选中了哪些字符，再把�
 
 跨页成员以 `numberOfTextRanges(on:)` 和 `range(at:on:)` 为准。`pages`、`string` 和 `selectionsByLine()` 会丢掉拖选的第一页，不能用来决定这一页有没有被选中。字符区间存在时，行框从 `page.selection(for: range)` 来。区间也没有、但按下和松开落在不同页时，用这两个点在各页上重建选区：起始页从按下处到该页正文末，中间页取正文，结束页从正文首到松开处。只为包围盒非空就把邻页算进选区的做法会把前面一页的句子当成选区，这条路径删掉。
 
-滚动和缩放不再关闭翻译。`PDFView` 的裁剪区域变化时，用当前还能看见的选区行框换算屏幕矩形，调用 `moveAnchor`。一行都看不见时才退回整段选区的矩形。浮窗的 generation 不变，所以进行中的翻译不重来。用户拖动过浮窗之后，面板自己留在拖开的位置。
+滚动和缩放不再关闭翻译。`PDFView` 的裁剪区域变化时，用当前还能看见的选区行框换算屏幕矩形，调用 `moveAnchor`。一行都看不见时才退回整段选区的矩形。浮窗的 generation 不变，所以进行中的翻译不重来。用户拖动过浮窗之后，面板自己留在拖开的位置。后续修订：外点监视器仍把 `scrollWheel` 和 `magnify` 当成关闭，见 [tdd-2026-12-09-outline-grammar-notes.md](tdd-2026-12-09-outline-grammar-notes.md)。
 
 ## 测试与运行时验收
 

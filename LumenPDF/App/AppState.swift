@@ -189,7 +189,7 @@ final class AppState: ObservableObject {
     func appendNoteItem(noteId: String, text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let note = notes.first(where: { $0.id == noteId }) else { return false }
-        let updated = NoteTextList.encode(NoteTextList.decode(note.note) + [trimmed])
+        let updated = NoteTextList.appending(trimmed, to: note.note)
         do {
             try ReaderPersistence.shared.updateNote(id: noteId, note: updated)
             refreshNotes()

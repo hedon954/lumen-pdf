@@ -55,7 +55,7 @@ struct WindowOutsideClickMonitor: NSViewRepresentable {
         private func installMonitor() {
             guard !isCancelled, monitor == nil else { return }
             monitor = NSEvent.addLocalMonitorForEvents(
-                matching: [.leftMouseDown, .rightMouseDown, .scrollWheel, .magnify]
+                matching: [.leftMouseDown, .rightMouseDown]
             ) { [weak self] event in
                 guard let self, self.view?.window?.attachedSheet == nil else { return event }
                 let clickedInside = if ReadingOverlayPanelID.isOverlay(event.window) {

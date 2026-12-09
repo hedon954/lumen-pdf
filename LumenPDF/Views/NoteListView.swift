@@ -124,12 +124,12 @@ struct NoteCardView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             // User notes
-            let noteItems = NoteTextList.decode(note.note)
+            let noteItems = NoteTextList.items(note.note)
             if !noteItems.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(noteItems.enumerated()), id: \.offset) { index, item in
-                        ReadableNoteBody(
-                            markdown: item,
+                        NoteEntryBody(
+                            item: item,
                             onSave: { text in
                                 onSaveItem(index, text)
                             }

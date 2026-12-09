@@ -158,6 +158,9 @@ struct AutoSavingNoteEditor: View {
 struct ReadableNoteBody: View {
     let markdown: String
     let minLineLimit: Int
+    let rendersMarkdown: Bool
+    /// Chat bubbles hug their text. Plain notes keep the full row.
+    let sizesToText: Bool
     let onSave: (String, String) -> Bool
 
     @State private var isEditing = false
@@ -165,20 +168,28 @@ struct ReadableNoteBody: View {
     init(
         markdown: String,
         minLineLimit: Int = 2,
+        rendersMarkdown: Bool = true,
+        sizesToText: Bool = false,
         onSave: @escaping (String) -> Bool
     ) {
         self.markdown = markdown
         self.minLineLimit = minLineLimit
+        self.rendersMarkdown = rendersMarkdown
+        self.sizesToText = sizesToText
         self.onSave = { text, _ in onSave(text) }
     }
 
     init(
         markdown: String,
         minLineLimit: Int = 2,
+        rendersMarkdown: Bool = true,
+        sizesToText: Bool = false,
         onSaveWithPreviousText: @escaping (String, String) -> Bool
     ) {
         self.markdown = markdown
         self.minLineLimit = minLineLimit
+        self.rendersMarkdown = rendersMarkdown
+        self.sizesToText = sizesToText
         self.onSave = onSaveWithPreviousText
     }
 
@@ -191,14 +202,106 @@ struct ReadableNoteBody: View {
                 onResignFocus: { isEditing = false },
                 onSaveWithPreviousText: onSave
             )
+            .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Button {
                 isEditing = true
             } label: {
-                MarkdownText(markdown: markdown)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if sizesToText {
+                    ViewThatFits(in: .horizontal) {
+                        noteText.fixedSize(horizontal: true, vertical: true)
+                        noteText
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                } else {
+                    noteText.frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .buttonStyle(.plain)
         }
+    }
+
+    @ViewBuilder
+    private var noteText: some View {
+        if rendersMarkdown {
+            MarkdownText(markdown: markdown, fillsWidth: !sizesToText)
+        } else {
+            Text(markdown)
+                .font(.callout)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+struct NoteEntryBody: View {
+    let item: NoteBodyItem
+    let minLineLimit: Int
+    let onSave: (String, String) -> Bool
+
+    init(
+        item: NoteBodyItem,
+        minLineLimit: Int = 2,
+        onSave: @escaping (String) -> Bool
+    ) {
+        self.item = item
+        self.minLineLimit = minLineLimit
+        self.onSave = { text, _ in onSave(text) }
+    }
+
+    init(
+        item: NoteBodyItem,
+        minLineLimit: Int = 2,
+        onSaveWithPreviousText: @escaping (String, String) -> Bool
+    ) {
+        self.item = item
+        self.minLineLimit = minLineLimit
+        self.onSave = onSaveWithPreviousText
+    }
+
+    var body: some View {
+        switch item.role {
+        case .note:
+            bodyContent(rendersMarkdown: true)
+        case .user:
+            HStack(alignment: .top, spacing: 0) {
+                Spacer(minLength: 24)
+                bubble(rendersMarkdown: false)
+            }
+        case .assistant:
+            HStack(alignment: .top, spacing: 0) {
+                bubble(rendersMarkdown: true)
+                Spacer(minLength: 24)
+            }
+        }
+    }
+
+    private func bubble(rendersMarkdown: Bool) -> some View {
+        bodyContent(rendersMarkdown: rendersMarkdown)
+            .padding(.horizontal, 11)
+            .padding(.vertical, rendersMarkdown ? 9 : 8)
+            .background(
+                rendersMarkdown ? Color.primary.opacity(0.045) : Color.accentColor.opacity(0.12),
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(
+                        rendersMarkdown ? Color.primary.opacity(0.10) : Color.accentColor.opacity(0.20),
+                        lineWidth: 0.5
+                    )
+            }
+    }
+
+    private func bodyContent(rendersMarkdown: Bool) -> some View {
+        ReadableNoteBody(
+            markdown: item.text,
+            minLineLimit: minLineLimit,
+            rendersMarkdown: rendersMarkdown,
+            sizesToText: true,
+            onSaveWithPreviousText: onSave
+        )
     }
 }

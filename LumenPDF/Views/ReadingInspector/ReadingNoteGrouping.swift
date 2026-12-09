@@ -5,6 +5,7 @@ struct ReadingInspectorNoteItem: Identifiable, Equatable {
     let noteId: String
     let itemIndex: Int
     let markdown: String
+    let role: NoteBodyRole
     let createdAt: Int64
 }
 
@@ -32,13 +33,14 @@ struct ReadingInspectorNoteGroup: Identifiable, Equatable {
                 .map(\.element)
             guard let representative = sortedEntries.first else { return nil }
             let noteItems = sortedEntries.flatMap { note in
-                let decoded = NoteTextList.decode(note.note)
+                let decoded = NoteTextList.items(note.note)
                 return decoded.enumerated().map { index, item in
                     ReadingInspectorNoteItem(
                         id: decoded.count == 1 ? note.id : "\(note.id)#\(index)",
                         noteId: note.id,
                         itemIndex: index,
-                        markdown: item,
+                        markdown: item.text,
+                        role: item.role,
                         createdAt: note.createdAt
                     )
                 }

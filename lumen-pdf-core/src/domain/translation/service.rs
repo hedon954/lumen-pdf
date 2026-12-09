@@ -12,11 +12,15 @@ pub struct TranslationDomainService {
     llm: Arc<dyn Translator>,
     fallback: Arc<dyn Translator>,
     cache_target_language: String,
-    /// Optional authoritative source of (American) IPA for single words. When
-    /// present, it overrides the LLM-produced `phonetic`, which is frequently
-    /// inaccurate. Best-effort: a `None` result leaves the existing phonetic
-    /// untouched.
+    /// Optional authoritative source of IPA for single English words. When
+    /// present, its result replaces any model-written phonetic. A miss, a
+    /// timeout, or a phrase clears the phonetic instead of keeping the model's.
     phonetic: Option<Arc<dyn PhoneticProvider>>,
+}
+
+enum PhoneticRuling {
+    Keep,
+    Replace(String),
 }
 
 const PHONETIC_LOOKUP_TIMEOUT: Duration = Duration::from_millis(1_500);
@@ -67,21 +71,29 @@ impl TranslationDomainService {
         hex::encode(hasher.finalize())
     }
 
-    /// Best-effort lookup of an authoritative phonetic for `word`. Returns
-    /// `None` when no provider is configured, the selection isn't a single
-    /// word, or the provider yields nothing usable.
-    async fn fetch_phonetic_override(&self, word: &str) -> Option<String> {
-        let provider = self.phonetic.as_ref()?;
+    /// Dictionary ruling for `word`. Without a provider the model phonetic is
+    /// left alone. With a provider, a single word takes the dictionary text or
+    /// becomes empty, and a phrase becomes empty without a request.
+    async fn phonetic_ruling(&self, word: &str) -> PhoneticRuling {
+        let Some(provider) = self.phonetic.as_ref() else {
+            return PhoneticRuling::Keep;
+        };
         if !is_single_word(word) {
-            return None;
+            return PhoneticRuling::Replace(String::new());
         }
         let lookup = provider.fetch_phonetic(word.trim());
-        let timed = tokio::time::timeout(PHONETIC_LOOKUP_TIMEOUT, lookup).await;
-        timed
-            .ok()
-            .flatten()
-            .map(|p| p.trim().to_string())
-            .filter(|p| !p.is_empty())
+        let value = match tokio::time::timeout(PHONETIC_LOOKUP_TIMEOUT, lookup).await {
+            Ok(Some(phonetic)) => {
+                let trimmed = phonetic.trim();
+                if trimmed.is_empty() {
+                    String::new()
+                } else {
+                    trimmed.to_string()
+                }
+            }
+            _ => String::new(),
+        };
+        PhoneticRuling::Replace(value)
     }
 
     async fn cached_result(
@@ -98,30 +110,29 @@ impl TranslationDomainService {
         };
 
         cached.source = TranslationSource::Cache.to_string();
-        if cached.phonetic.trim().is_empty() {
-            if let Some(p) = self.fetch_phonetic_override(&request.word).await {
-                cached.phonetic = p;
-            }
-        }
+        cached.sentence_breakdown =
+            super::grammar::GrammarTree::normalize(cached.sentence_breakdown);
+        let ruling = self.phonetic_ruling(&request.word).await;
+        Self::apply_phonetic(&mut cached, ruling);
         Ok(Some(cached))
     }
 
-    fn apply_phonetic_override(result: &mut TranslationResult, phonetic: &Option<String>) {
-        if let Some(p) = phonetic {
-            result.phonetic = p.clone();
+    fn apply_phonetic(result: &mut TranslationResult, ruling: PhoneticRuling) {
+        if let PhoneticRuling::Replace(phonetic) = ruling {
+            result.phonetic = phonetic;
         }
     }
 
     fn complete_llm_result(
         &self,
         mut result: TranslationResult,
-        phonetic: &Option<String>,
+        ruling: PhoneticRuling,
         word_lower: &str,
         hash: &str,
     ) -> TranslationResult {
         result.source = TranslationSource::Llm.to_string();
         result.llm_error_message = String::new();
-        Self::apply_phonetic_override(&mut result, phonetic);
+        Self::apply_phonetic(&mut result, ruling);
         let mut cached = result.clone();
         cached.http_request.clear();
         let _ = self
@@ -133,7 +144,7 @@ impl TranslationDomainService {
     fn complete_fallback_result(
         mut result: TranslationResult,
         llm_failure_note: Option<String>,
-        phonetic: &Option<String>,
+        ruling: PhoneticRuling,
         http_request: String,
     ) -> TranslationResult {
         result.source = TranslationSource::Fallback.to_string();
@@ -141,7 +152,7 @@ impl TranslationDomainService {
         result.fallback_error_message = String::new();
         result.is_complete_failure = false;
         result.http_request = http_request;
-        Self::apply_phonetic_override(&mut result, phonetic);
+        Self::apply_phonetic(&mut result, ruling);
         result
     }
 
@@ -192,14 +203,12 @@ impl TranslationDomainService {
 
         // Level 2: LLM. Fetch the authoritative phonetic concurrently so it
         // adds no latency on top of the (slower) LLM round-trip.
-        let (llm_res, phonetic) = tokio::join!(
+        let (llm_res, ruling) = tokio::join!(
             self.llm.translate(&request.word, &request.sentence),
-            self.fetch_phonetic_override(&request.word),
+            self.phonetic_ruling(&request.word),
         );
         let (llm_failure_note, http_request): (Option<String>, String) = match llm_res {
-            Ok(result) => {
-                return Ok(self.complete_llm_result(result, &phonetic, &word_lower, &hash))
-            }
+            Ok(result) => return Ok(self.complete_llm_result(result, ruling, &word_lower, &hash)),
             Err(e) => (Some(e.user_hint_zh()), e.http_request().to_string()),
         };
 
@@ -212,7 +221,7 @@ impl TranslationDomainService {
             Ok(result) => Ok(Self::complete_fallback_result(
                 result,
                 llm_failure_note,
-                &phonetic,
+                ruling,
                 http_request,
             )),
             Err(fallback_err) => Ok(Self::complete_failure_result(
@@ -288,14 +297,14 @@ impl TranslationDomainService {
                 }
             })
         };
-        let (llm_res, phonetic) = tokio::join!(
+        let (llm_res, ruling) = tokio::join!(
             self.llm
                 .translate_streaming(&request.word, &request.sentence, forwarder),
-            self.fetch_phonetic_override(&request.word),
+            self.phonetic_ruling(&request.word),
         );
         let (llm_failure_note, http_request): (Option<String>, String) = match llm_res {
             Ok(result) => {
-                let result = self.complete_llm_result(result, &phonetic, &word_lower, &hash);
+                let result = self.complete_llm_result(result, ruling, &word_lower, &hash);
                 emit(result.clone());
                 return Ok(result);
             }
@@ -309,12 +318,8 @@ impl TranslationDomainService {
             .await
         {
             Ok(result) => {
-                let result = Self::complete_fallback_result(
-                    result,
-                    llm_failure_note,
-                    &phonetic,
-                    http_request,
-                );
+                let result =
+                    Self::complete_fallback_result(result, llm_failure_note, ruling, http_request);
                 emit(result.clone());
                 Ok(result)
             }
@@ -907,11 +912,11 @@ mod tests {
             .unwrap();
 
         assert!(phonetic.queried.lock().unwrap().is_empty());
-        assert_eq!(result.phonetic, "llm-phonetic");
+        assert_eq!(result.phonetic, "");
     }
 
     #[tokio::test]
-    async fn phonetic_provider_keeps_llm_value_when_lookup_misses() {
+    async fn phonetic_provider_clears_llm_value_when_lookup_misses() {
         let cache = FakeCache::new();
         let phonetic = FakePhonetic::new(None);
         let svc = TranslationDomainService::new(
@@ -932,11 +937,11 @@ mod tests {
             .unwrap();
 
         assert_eq!(phonetic.queried.lock().unwrap().len(), 1);
-        assert_eq!(result.phonetic, "llm-phonetic");
+        assert_eq!(result.phonetic, "");
     }
 
     #[tokio::test]
-    async fn phonetic_lookup_timeout_keeps_llm_value() {
+    async fn phonetic_lookup_timeout_clears_llm_value() {
         let cache = FakeCache::new();
         let svc = TranslationDomainService::new(
             cache,
@@ -956,8 +961,42 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(result.phonetic, "llm-phonetic");
+        assert_eq!(result.phonetic, "");
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    #[tokio::test]
+    async fn phonetic_replaces_a_cached_model_phonetic() {
+        let cache = FakeCache::new();
+        let hash = TranslationDomainService::sentence_hash("hello world");
+        cache
+            .set(
+                "hello",
+                &hash,
+                "",
+                &TranslationResult {
+                    word: "hello".to_string(),
+                    phonetic: "llm-phonetic".to_string(),
+                    general_definition: "cached".to_string(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+
+        let phonetic = FakePhonetic::new(Some("həˈloʊ"));
+        let svc = TranslationDomainService::new(cache, Arc::new(FailingLlm), Arc::new(FailingLlm))
+            .with_phonetic(phonetic);
+
+        let result = svc
+            .translate(TranslationRequest {
+                word: "hello".to_string(),
+                sentence: "hello world".to_string(),
+            })
+            .await
+            .unwrap();
+
+        assert_eq!(result.source, "cache");
+        assert_eq!(result.phonetic, "həˈloʊ");
     }
 
     #[tokio::test]

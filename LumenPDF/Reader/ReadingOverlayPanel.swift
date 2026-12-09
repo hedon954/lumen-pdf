@@ -88,7 +88,7 @@ struct ReadingOverlayPanelHost<Content: View>: NSViewRepresentable {
     @MainActor
     final class Coordinator {
         weak var attachView: AttachView?
-        private var panel: OverlayPanel?
+        private var panel: ReadingOverlayPanelWindow?
         private var hostingView: NSHostingView<AnyView>?
         private var didUserMove = false
         private var isApplyingFrame = false
@@ -108,6 +108,7 @@ struct ReadingOverlayPanelHost<Content: View>: NSViewRepresentable {
         ) {
             if lastResetID != resetID {
                 didUserMove = false
+                panel?.userHasDragged = false
                 reportedSize = .zero
                 lastResetID = resetID
             }
@@ -185,7 +186,7 @@ struct ReadingOverlayPanelHost<Content: View>: NSViewRepresentable {
                 }
                 return
             }
-            let panel = OverlayPanel(
+            let panel = ReadingOverlayPanelWindow(
                 contentRect: NSRect(x: 0, y: 0, width: 380, height: 240),
                 styleMask: [.borderless, .fullSizeContentView],
                 backing: .buffered,
@@ -259,7 +260,7 @@ struct ReadingOverlayPanelHost<Content: View>: NSViewRepresentable {
             } else {
                 CGSize(width: 380, height: 240)
             }
-            if didUserMove {
+            if didUserMove || panel.userHasDragged {
                 var frame = panel.frame
                 let origin = frame.origin
                 frame.size = size
@@ -318,7 +319,9 @@ struct ReadingOverlayPanelHost<Content: View>: NSViewRepresentable {
     }
 }
 
-private final class OverlayPanel: NSPanel {
+final class ReadingOverlayPanelWindow: NSPanel {
+    var userHasDragged = false
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }

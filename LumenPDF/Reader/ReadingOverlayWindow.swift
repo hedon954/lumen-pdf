@@ -671,7 +671,8 @@ private struct ReadingOverlayDragCapture: NSViewRepresentable {
     final class CaptureView: NSView {
         weak var coordinator: Coordinator?
         private var lastLocation: CGPoint?
-        private var lastScreenLocation: CGPoint?
+        private var grabScreenLocation: CGPoint?
+        private var grabOrigin: CGPoint?
         private var isDragging = false
 
         init(coordinator: Coordinator) {
@@ -683,21 +684,24 @@ private struct ReadingOverlayDragCapture: NSViewRepresentable {
 
         override func mouseDown(with event: NSEvent) {
             lastLocation = event.locationInWindow
-            lastScreenLocation = NSEvent.mouseLocation
+            grabScreenLocation = event.window?.convertPoint(toScreen: event.locationInWindow)
+            grabOrigin = window?.frame.origin
             isDragging = true
+            if let panel = window as? ReadingOverlayPanelWindow {
+                panel.userHasDragged = true
+            }
             NSCursor.closedHand.set()
         }
 
         override func mouseDragged(with event: NSEvent) {
-            if let window, ReadingOverlayPanelID.isOverlay(window) {
-                let current = NSEvent.mouseLocation
-                if let last = lastScreenLocation {
-                    var frame = window.frame
-                    frame.origin.x += current.x - last.x
-                    frame.origin.y += current.y - last.y
-                    window.setFrame(frame, display: true)
-                }
-                lastScreenLocation = current
+            if let window = window as? ReadingOverlayPanelWindow,
+               let grabScreenLocation, let grabOrigin {
+                let current = window.convertPoint(toScreen: event.locationInWindow)
+                var frame = window.frame
+                frame.origin.x = grabOrigin.x + (current.x - grabScreenLocation.x)
+                frame.origin.y = grabOrigin.y + (current.y - grabScreenLocation.y)
+                window.userHasDragged = true
+                window.setFrame(frame, display: true)
                 return
             }
             guard isDragging, let lastLocation else { return }
@@ -710,7 +714,8 @@ private struct ReadingOverlayDragCapture: NSViewRepresentable {
 
         override func mouseUp(with event: NSEvent) {
             lastLocation = nil
-            lastScreenLocation = nil
+            grabScreenLocation = nil
+            grabOrigin = nil
             isDragging = false
             window?.invalidateCursorRects(for: self)
             NSCursor.openHand.set()

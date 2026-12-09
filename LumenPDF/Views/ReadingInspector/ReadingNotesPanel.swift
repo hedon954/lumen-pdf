@@ -180,8 +180,8 @@ private struct ReadingInspectorNoteCard: View {
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.tertiary)
                     }
-                    ReadableNoteBody(
-                        markdown: note.markdown,
+                    NoteEntryBody(
+                        item: NoteBodyItem(role: note.role, text: note.markdown),
                         minLineLimit: isExpanded ? 4 : 2,
                         onSave: { text in
                             onSaveItem(note.noteId, note.itemIndex, text)

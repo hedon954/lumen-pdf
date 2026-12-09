@@ -497,7 +497,7 @@ enum PromptTemplateDefaults {
         wordSystemEnglish, sentenceSystemEnglish, explanationSystemEnglish
     ]
 
-    static let templateRevision = 3
+    static let templateRevision = 5
 
     static let legacyExplanationSystem = "You are a professional reading tutor. Always respond with valid JSON only."
     static let legacyMarkdownExplanationSystem = "You are a professional reading tutor. Return clear Markdown/plain text only; never return JSON for explanations."
@@ -705,21 +705,21 @@ Respond with ONLY valid JSON in this exact format:
 """#
 
     static let sentenceEnglish = #"""
-You are a professional translator and language tutor. Translate the following English text to {lang}. If it is a long or complex sentence, also return a recursive grammar tree so the reader can see how the clauses nest.
+You are a professional translator and language tutor. Translate the following English text to {lang}. Grammar is only for sentences that are hard to read.
 
 Text: "{sentence}"
 
 Rules:
-1. Provide a natural, fluent translation in `translation`.
+1. Provide a natural, fluent translation in `translation`. The translation covers the whole selection.
 2. Preserve meaning and tone of the original; fix OCR errors or broken words if present.
-3. SHORT / SIMPLE (≤10 words, no clauses, plain SVO) → set `breakdown` to `[]`.
-4. LONG / COMPLEX → `breakdown` is a one-element array whose node is the whole sentence. Nest clauses inside `children`. Do not return a flat list of numbered fragments.
+3. `breakdown` includes ONLY long or compound sentences: more than one clause, nested clauses, inversion, or a sentence that is hard to parse in one pass. Easy sentences are omitted, even when the selection contains them. A selection with no hard sentence has `breakdown: []`.
+4. Each included element is one hard sentence. Its `original` is that whole sentence. Do not add the easy sentences around it, and do not number the fragments.
 5. Each node has:
-   - `role`: a short {lang} name for this layer, such as 整句, 主干, 宾语, 定语从句, 状语从句.
-   - `original`: a contiguous verbatim span of the parent text. The root `original` is the whole sentence. A child's `original` must occur inside its parent.
+   - `role`: a short {lang} name for this layer, such as 整句, 主句, 定语从句, 状语从句, 宾语从句.
+   - `original`: a contiguous verbatim span of the parent text. A child's `original` must occur inside its parent.
    - `explanation`: ONE sentence in {lang} saying what this layer does inside its parent.
-   - `children`: further complex constituents only (clauses, coordination, complements). A plain noun or simple prepositional phrase has `children: []`.
-6. Stop nesting once a part is simple. Do not split into 2–5 sibling fragments.
+   - `children`: further clauses only. Do not split a clause into 主语, 谓语, 宾语, 状语, or single words.
+6. Stop at the clause. A plain noun, a simple prepositional phrase, and one word have `children: []`.
 
 Respond with ONLY valid JSON:
 {
@@ -736,21 +736,21 @@ Respond with ONLY valid JSON:
 """#
 
     static let sentenceChinese = #"""
-你是专业翻译和语言导师。请将下面的英文文本翻译成{lang}。如果它是长句或复杂句，同时返回一棵递归语法树，让读者看见从句如何套在一起。
+你是专业翻译和语言导师。请将下面的英文文本翻译成{lang}。语法拆解只给不好读的长难句、复合句。
 
 文本：「{sentence}」
 
 规则：
-1. 在 `translation` 中给出自然、流畅的译文。
+1. 在 `translation` 中给出自然、流畅的译文。译文覆盖整段选区。
 2. 保留原文含义和语气；如有 OCR 错误或断词，请静默修复。
-3. 短句或简单句（≤10 个词、无从句、普通主谓宾）把 `breakdown` 设为 `[]`。
-4. 长句或复杂句的 `breakdown` 只有一个元素，那就是整句。从句放进 `children`。不要返回互不隶属的编号片段。
+3. `breakdown` 只收录长句或复合句：不止一个分句、从句套从句、倒装，或一遍读不下来的句子。好读的句子即使在选区里也不写进 `breakdown`。整段都没有难句时，`breakdown` 为 `[]`。
+4. 收录的每个元素是一个难句，`original` 是这一整句。不要把旁边的简单句补进去，也不要编号。
 5. 每个节点包含：
-   - `role`：这一层的短名称，例如整句、主干、宾语、定语从句、状语从句。
-   - `original`：父层原文中的连续片段。根节点的 `original` 是整句。子节点的 `original` 必须出现在父节点原文里。
+   - `role`：这一层的短名称，例如整句、主句、定语从句、状语从句、宾语从句。
+   - `original`：父层原文中的连续片段。子节点的 `original` 必须出现在父节点原文里。
    - `explanation`：用{lang}写一句话，说明这一层在父层里起什么作用。
-   - `children`：只继续拆自身仍复杂的部分（从句、并列、补语）。普通名词或简单介词短语的 `children` 为 `[]`。
-6. 简单部分就停。不要拆成 2 到 5 个并列片段。
+   - `children`：只继续放从句。不要把一个从句拆成主语、谓语、宾语、状语或单个词。
+6. 拆到从句就停。普通名词、简单介词短语、单个词的 `children` 为 `[]`。
 
 只输出符合以下格式的有效 JSON：
 {

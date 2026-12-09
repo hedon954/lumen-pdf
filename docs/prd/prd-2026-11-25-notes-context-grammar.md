@@ -8,6 +8,7 @@ predecessor:
   - prd/prd-2026-11-23-reader-context-viewport.md
 successor:
   - prd/prd-2026-11-26-selection-span.md
+  - prd/prd-2026-12-09-outline-grammar-notes.md
 ---
 
 # 笔记展示、临时选区、完整语境与语法树
@@ -66,13 +67,13 @@ successor:
 - 宾语自己还有从句时，从句框在这个宾语里面，不再另开一块图。
 - 不把同一段原文在每一层重贴，也不另造甲、乙、丙，不使用 1、2、3。
 - 从句之间只起连接作用的标点，以及单独的 and / or / but，不单独占一行。
-- 整句译文仍在译文区。短句、简单句仍然只有译文，不出现拆解。
+- 整句译文仍在译文区。短句、简单句仍然只有译文，不出现拆解。后续修订：拆解只收录长难句和复合句，停在从句，见 [prd-2026-12-09-outline-grammar-notes.md](prd-2026-12-09-outline-grammar-notes.md)。
 
 ![拆解外层套内层，每一层有一句说明，更深的从句先收着](images/2026-11-25-grammar-tree.png)
 
 ## 非目标
 
-- 不改笔记的存储格式，不把语法树写进笔记。
+- 不改笔记的存储格式，不把语法树写进笔记。后续修订：保存 AI 解释时一并记下用户提问和角色，普通笔记的存储不变，见 [prd-2026-12-09-outline-grammar-notes.md](prd-2026-12-09-outline-grammar-notes.md)。
 - 导出笔记仍导出 Markdown 源码。
 - 不改变已保存高亮的颜色、合并规则和撤销。
 - 不改单词模式的释义结构，也不为某一个词写特例。

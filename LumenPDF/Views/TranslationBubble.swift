@@ -292,7 +292,7 @@ struct TranslationBubble: View {
         if !result.sentenceBreakdown.isEmpty {
             Divider()
             TranslationPopoverDetailSection("拆解") {
-                if GrammarBreakdownLayout.hasNestedStructure(result.sentenceBreakdown) {
+                if GrammarBreakdownLayout.usesTree(result.sentenceBreakdown) {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(Array(result.sentenceBreakdown.enumerated()), id: \.offset) { _, chunk in
                             GrammarTreeBlock(chunk: chunk, depth: 0)
@@ -565,6 +565,7 @@ struct TranslationBubble: View {
 
 struct MarkdownText: View {
     let markdown: String
+    var fillsWidth = true
 
     private var normalizedMarkdown: String {
         markdown
@@ -577,6 +578,6 @@ struct MarkdownText: View {
         StructuredText(markdown: normalizedMarkdown)
             .textual.textSelection(.enabled)
             .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
     }
 }

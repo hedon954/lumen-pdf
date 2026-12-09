@@ -102,21 +102,21 @@ Rules / 规则:
 
 Return ONLY the explanation text in {lang}. Do not wrap it in JSON, code fences, or quotes."#;
 
-pub const DEFAULT_SENTENCE_PROMPT_TEMPLATE: &str = r#"You are a professional translator and language tutor. Translate the following English text to {lang}. If it is a long or complex sentence, also return a recursive grammar tree so the reader can see how the clauses nest.
+pub const DEFAULT_SENTENCE_PROMPT_TEMPLATE: &str = r#"You are a professional translator and language tutor. Translate the following English text to {lang}. Grammar is only for sentences that are hard to read.
 
 Text: "{sentence}"
 
 Rules:
-1. Provide a natural, fluent translation in `translation`.
+1. Provide a natural, fluent translation in `translation`. The translation covers the whole selection.
 2. Preserve meaning and tone of the original; fix OCR errors or broken words if present.
-3. SHORT / SIMPLE (≤10 words, no clauses, plain SVO) → set `breakdown` to `[]`.
-4. LONG / COMPLEX → `breakdown` is a one-element array whose node is the whole sentence. Nest clauses inside `children`. Do not return a flat list of numbered fragments.
+3. `breakdown` includes ONLY long or compound sentences: more than one clause, nested clauses, inversion, or a sentence that is hard to parse in one pass. Easy sentences are omitted, even when the selection contains them. A selection with no hard sentence has `breakdown: []`.
+4. Each included element is one hard sentence. Its `original` is that whole sentence. Do not add the easy sentences around it, and do not number the fragments.
 5. Each node has:
-   - `role`: a short {lang} name for this layer, such as 整句, 主干, 宾语, 定语从句, 状语从句.
-   - `original`: a contiguous verbatim span of the parent text. The root `original` is the whole sentence. A child's `original` must occur inside its parent.
+   - `role`: a short {lang} name for this layer, such as 整句, 主句, 定语从句, 状语从句, 宾语从句.
+   - `original`: a contiguous verbatim span of the parent text. A child's `original` must occur inside its parent.
    - `explanation`: ONE sentence in {lang} saying what this layer does inside its parent.
-   - `children`: further complex constituents only (clauses, coordination, complements). A plain noun or simple prepositional phrase has `children: []`.
-6. Stop nesting once a part is simple. Do not split into 2–5 sibling fragments.
+   - `children`: further clauses only. Do not split a clause into 主语, 谓语, 宾语, 状语, or single words.
+6. Stop at the clause. A plain noun, a simple prepositional phrase, and one word have `children: []`.
 
 Respond with ONLY valid JSON:
 {

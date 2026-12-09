@@ -74,6 +74,23 @@ final class OutlineActiveSectionTests: XCTestCase {
         )
     }
 
+    func testOutlineNavigationDropsAMissingPageAndTreatsZeroAsTheTop() {
+        XCTAssertNil(OutlineNavigation.target(pageIndex: nil, pointY: 240))
+        XCTAssertNil(OutlineNavigation.target(pageIndex: -1, pointY: 240))
+        XCTAssertEqual(
+            OutlineNavigation.target(pageIndex: 3, pointY: nil),
+            OutlineNavigationTarget(pageIndex: 3, pointY: nil)
+        )
+        XCTAssertEqual(
+            OutlineNavigation.target(pageIndex: 3, pointY: 0),
+            OutlineNavigationTarget(pageIndex: 3, pointY: nil)
+        )
+        XCTAssertEqual(
+            OutlineNavigation.target(pageIndex: 3, pointY: 240),
+            OutlineNavigationTarget(pageIndex: 3, pointY: 240)
+        )
+    }
+
     private func heading(page: Int, order: Int, y: Double) -> OutlineSectionCandidate {
         OutlineSectionCandidate(pageIndex: page, order: order, destinationY: y)
     }

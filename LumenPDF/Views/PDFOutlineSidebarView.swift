@@ -133,6 +133,7 @@ private struct OutlineRow: View {
     let activeItemID: ObjectIdentifier?
     let depth: Int
 
+    @EnvironmentObject private var appState: AppState
     @State private var isExpanded = true
 
     private var isActive: Bool { ObjectIdentifier(item) == activeItemID }
@@ -189,12 +190,32 @@ private struct OutlineRow: View {
     }
 
     private func navigate() {
-        guard let page = item.destination?.page else { return }
+        guard let destination = pageDestination(for: item),
+              let page = destination.page else { return }
         let pageIndex = doc.index(for: page)
-        guard pageIndex != NSNotFound else { return }
+        let resolvedIndex: Int? = pageIndex == NSNotFound ? nil : pageIndex
+        let pointY: Double? = {
+            let point = destination.point
+            guard point != .zero else { return nil }
+            return Double(point.y)
+        }()
+        guard let target = OutlineNavigation.target(pageIndex: resolvedIndex, pointY: pointY),
+              let filePath = appState.selectedDocument?.filePath,
+              !filePath.isEmpty else { return }
         ReaderEventBus.shared.postOutlineNavigate(
-            page: pageIndex,
-            filePath: doc.documentURL?.path ?? ""
+            page: target.pageIndex,
+            filePath: filePath,
+            pointY: target.pointY
         )
+    }
+
+    private func pageDestination(for item: PDFOutline) -> PDFDestination? {
+        if let destination = item.destination, destination.page != nil {
+            return destination
+        }
+        if let destination = (item.action as? PDFActionGoTo)?.destination, destination.page != nil {
+            return destination
+        }
+        return nil
     }
 }

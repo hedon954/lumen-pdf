@@ -64,6 +64,22 @@ enum OutlineActiveSection {
     }
 }
 
+struct OutlineNavigationTarget: Equatable {
+    var pageIndex: Int
+    /// Nil scrolls to the top of the page. A value is the bookmark's PDF y.
+    var pointY: Double?
+}
+
+enum OutlineNavigation {
+    static func target(pageIndex: Int?, pointY: Double?) -> OutlineNavigationTarget? {
+        guard let pageIndex, pageIndex >= 0 else { return nil }
+        if let pointY, pointY != 0 {
+            return OutlineNavigationTarget(pageIndex: pageIndex, pointY: pointY)
+        }
+        return OutlineNavigationTarget(pageIndex: pageIndex, pointY: nil)
+    }
+}
+
 enum OutlineDestinationPosition {
     /// PDF page space y where a bookmark starts.
     ///

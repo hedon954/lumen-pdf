@@ -26,7 +26,7 @@ enum UnderlineNoteMergePolicy {
 
     static func mergedNoteText(existing: [String], new: String) -> String {
         NoteTextList.encode(
-            existing.flatMap(NoteTextList.decode) + NoteTextList.decode(new)
+            existing.flatMap(NoteTextList.items) + NoteTextList.items(new)
         )
     }
 

@@ -220,14 +220,17 @@ final class ReadingGuideService {
 
     func saveAssistantMessage(_ message: ExplanationMessage, session: ExplanationSession) -> String? {
         let noteText = message.content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !noteText.isEmpty else { return nil }
+        guard let stored = GuideSavedNote.storage(
+            userText: Self.precedingUserText(for: message, in: session),
+            assistantText: noteText
+        ) else { return nil }
 
         guard let noteEntry = try? bridge.saveNote(
             pdfPath: session.selection.pdfPath,
             pdfName: session.selection.pdfName,
             pageIndex: UInt32(session.selection.pageIndex),
             content: session.selection.selectedText,
-            note: noteText,
+            note: stored,
             boundsStr: session.selection.boundsStr,
             pageMarkups: PDFPageMarkupCodec.encode(session.selection.effectivePageMarkups)
         ) else {
@@ -250,6 +253,17 @@ final class ReadingGuideService {
                 filePath: session.selection.pdfPath
             )
         }
+    }
+
+    private static func precedingUserText(
+        for message: ExplanationMessage,
+        in session: ExplanationSession
+    ) -> String? {
+        guard let index = session.messages.firstIndex(where: { $0.id == message.id }),
+              index > 0 else { return nil }
+        let previous = session.messages[index - 1]
+        guard previous.role == .user else { return nil }
+        return previous.content
     }
 
     private static func updatingAssistantMessage(

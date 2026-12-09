@@ -151,11 +151,15 @@ struct ReaderEventBus {
         )
     }
 
-    func postOutlineNavigate(page: Int, filePath: String) {
+    func postOutlineNavigate(page: Int, filePath: String, pointY: Double? = nil) {
+        var userInfo: [String: Any] = ["pageIndex": page, "filePath": filePath]
+        if let pointY {
+            userInfo["pointY"] = pointY
+        }
         center.post(
             name: .outlineNavigate,
             object: nil,
-            userInfo: ["pageIndex": page, "filePath": filePath]
+            userInfo: userInfo
         )
     }
 

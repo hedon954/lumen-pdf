@@ -64,28 +64,40 @@ impl PhoneticProvider for DictionaryApiPhoneticProvider {
 /// Pick the best phonetic from the API response, preferring the American
 /// accent. Selection order:
 /// 1. A `phonetics[]` entry whose audio URL marks it as US (`-us.`) with text.
-/// 2. The first `phonetics[]` entry that carries a non-empty `text`.
-/// 3. The top-level `phonetic` field.
+/// 2. The top-level `phonetic` field.
+/// 3. A `phonetics[]` entry that is not tagged as another accent.
+/// 4. Any remaining transcription, including an explicitly British one.
+///
+/// A US audio clip with no text must not be filled in with the British
+/// transcription while a top-level phonetic is present.
 ///
 /// The result is normalized: surrounding slashes / brackets and whitespace are
 /// stripped so the UI (which wraps the value in `[...]`) renders cleanly.
 fn select_american_phonetic(entries: &[DictEntry]) -> Option<String> {
-    // 1. US-tagged audio with text.
     for entry in entries {
         for ph in &entry.phonetics {
-            let is_us = ph
-                .audio
-                .as_deref()
-                .map(|a| a.to_lowercase().contains("-us."))
-                .unwrap_or(false);
-            if is_us {
+            if is_us(ph) {
                 if let Some(text) = normalize(ph.text.as_deref()) {
                     return Some(text);
                 }
             }
         }
     }
-    // 2. Any phonetics entry with non-empty text.
+    for entry in entries {
+        if let Some(text) = normalize(entry.phonetic.as_deref()) {
+            return Some(text);
+        }
+    }
+    for entry in entries {
+        for ph in &entry.phonetics {
+            if is_regional(ph) {
+                continue;
+            }
+            if let Some(text) = normalize(ph.text.as_deref()) {
+                return Some(text);
+            }
+        }
+    }
     for entry in entries {
         for ph in &entry.phonetics {
             if let Some(text) = normalize(ph.text.as_deref()) {
@@ -93,13 +105,20 @@ fn select_american_phonetic(entries: &[DictEntry]) -> Option<String> {
             }
         }
     }
-    // 3. Top-level phonetic.
-    for entry in entries {
-        if let Some(text) = normalize(entry.phonetic.as_deref()) {
-            return Some(text);
-        }
-    }
     None
+}
+
+fn audio_name(phonetic: &DictPhonetic) -> String {
+    phonetic.audio.as_deref().unwrap_or("").to_lowercase()
+}
+
+fn is_us(phonetic: &DictPhonetic) -> bool {
+    audio_name(phonetic).contains("-us.")
+}
+
+fn is_regional(phonetic: &DictPhonetic) -> bool {
+    let audio = audio_name(phonetic);
+    audio.contains("-uk.") || audio.contains("-gb.") || audio.contains("-us.")
 }
 
 /// Trim whitespace and a single layer of surrounding IPA delimiters (`/` or
@@ -155,9 +174,21 @@ mod tests {
     }
 
     #[test]
-    fn falls_back_to_any_text_when_no_us_audio() {
+    fn prefers_top_level_phonetic_over_a_british_transcription() {
         let entries = vec![entry(
             Some("/ˈwɜːrd/"),
+            vec![(Some("/wɜːd/"), Some("https://.../word-uk.mp3"))],
+        )];
+        assert_eq!(
+            select_american_phonetic(&entries),
+            Some("ˈwɜːrd".to_string())
+        );
+    }
+
+    #[test]
+    fn uses_british_text_only_when_nothing_else_is_present() {
+        let entries = vec![entry(
+            None,
             vec![(Some("/wɜːd/"), Some("https://.../word-uk.mp3"))],
         )];
         assert_eq!(select_american_phonetic(&entries), Some("wɜːd".to_string()));

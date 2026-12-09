@@ -50,6 +50,12 @@ enum GrammarBreakdownLayout {
     static func hasNestedStructure(_ chunks: [SentenceChunk]) -> Bool {
         chunks.contains { !$0.children.isEmpty }
     }
+
+    /// Several sentences, or any nested clause, stay in the tree. A single flat
+    /// chunk from an older cache keeps the numbered list.
+    static func usesTree(_ chunks: [SentenceChunk]) -> Bool {
+        chunks.count > 1 || hasNestedStructure(chunks)
+    }
 }
 
 struct GrammarTreeBlock: View {

@@ -70,4 +70,37 @@ final class NoteTextListTests: XCTestCase {
         )!
         XCTAssertEqual(NoteTextList.decode(editedAgain), ["再次修改", "第三条"])
     }
+
+    func testRoleItemsRoundTripAndSurviveEditAndAppend() {
+        let stored = NoteTextList.encode([
+            NoteBodyItem(role: .user, text: "为什么这里用 systems？"),
+            NoteBodyItem(role: .assistant, text: "这里的 system 指制度。")
+        ])
+
+        let items = NoteTextList.items(stored)
+        XCTAssertEqual(items.map(\.role), [.user, .assistant])
+        XCTAssertEqual(items.map(\.text), ["为什么这里用 systems？", "这里的 system 指制度。"])
+        XCTAssertEqual(NoteTextList.storageString(from: stored), stored)
+
+        let edited = NoteTextList.replacingItem(at: 0, with: "改过的提问", from: stored)!
+        let appended = NoteTextList.appending("自己的补充", to: edited)
+        let updated = NoteTextList.items(appended)
+        XCTAssertEqual(updated.map(\.role), [.user, .assistant, .note])
+        XCTAssertEqual(updated.map(\.text), ["改过的提问", "这里的 system 指制度。", "自己的补充"])
+    }
+
+    func testDirectExplainWithoutATypedQuestionStaysAPlainNote() throws {
+        let stored = try XCTUnwrap(
+            GuideSavedNote.storage(userText: "直接解释", assistantText: "这一句在讲承诺。")
+        )
+        XCTAssertEqual(NoteTextList.items(stored).map(\.role), [.note])
+        XCTAssertEqual(NoteTextList.decode(stored), ["这一句在讲承诺。"])
+
+        let withQuestion = try XCTUnwrap(GuideSavedNote.storage(
+            userText: "为什么用 systems？",
+            assistantText: "这里指制度。"
+        ))
+        XCTAssertEqual(NoteTextList.items(withQuestion).map(\.role), [.user, .assistant])
+        XCTAssertFalse(GuideSavedNote.isTypedQuestion("直接解释\n\n图片：diagram.png"))
+    }
 }
