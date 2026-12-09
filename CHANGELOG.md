@@ -3,6 +3,23 @@
 LumenPDF 的版本记录由人工/AI 维护。每个版本只记录对用户或后续开发有意义的变化，并为具体变更附上对应的 GitHub commit URL。
 
 ---
+## [1.0.41](https://github.com/hedon954/lumen-pdf/compare/v1.0.40..v1.0.41) - 2026-12-09
+
+这一版让目录跳到书签所在的那一行，语法只拆长难句并停在从句。单词音标只用来自词典的结果。保存 AI 解释时带上用户提问。阅读浮窗的拖动跟着手，翻译过程中滚动不再关掉浮窗。
+
+### 主要变化
+
+- 点目录条目会落到书签指向的那一页、那一行。条目如果写的是「转到页面」动作，同样跳转。没有页面目标的条目不改变阅读位置（[c45c427](https://github.com/hedon954/lumen-pdf/commit/c45c427e4029e4ef8fea5ea6c68d2d93b8c1ca6d)）。
+- 语法拆解只收录长难句和复合句，拆到从句为止。好读的句子留在译文里。一个从句不再拆成主语、谓语、宾语或单个词。已缓存的译文再次打开时也会去掉这一层单词切分（[c45c427](https://github.com/hedon954/lumen-pdf/commit/c45c427e4029e4ef8fea5ea6c68d2d93b8c1ca6d)）。
+- 单词音标只采用免费词典的结果，优先美式。词典没有、请求失败或超时时留空，不再显示模型当场写的音标。短语和整句不显示音标（[c45c427](https://github.com/hedon954/lumen-pdf/commit/c45c427e4029e4ef8fea5ea6c68d2d93b8c1ca6d)）。
+- 保存 AI 解释时带上触发这句回复的用户提问。笔记里用户的话在右侧，AI 的解释在左侧。短气泡按文字收缩，长内容才换行（[c45c427](https://github.com/hedon954/lumen-pdf/commit/c45c427e4029e4ef8fea5ea6c68d2d93b8c1ca6d)）。
+
+### 修复
+
+- 拖动阅读浮窗时，位移按按下时的鼠标和浮窗位置计算，不再越拖越偏（[c45c427](https://github.com/hedon954/lumen-pdf/commit/c45c427e4029e4ef8fea5ea6c68d2d93b8c1ca6d)）。
+- 翻译还在生成时，双指滚动和缩放只移动页面，不再把浮窗关掉（[c45c427](https://github.com/hedon954/lumen-pdf/commit/c45c427e4029e4ef8fea5ea6c68d2d93b8c1ca6d)）。
+
+---
 ## [1.0.40](https://github.com/hedon954/lumen-pdf/compare/v1.0.39..v1.0.40) - 2026-11-27
 
 这一版把文库做成顶部标签，并让设置窗口用上和主窗口一样的原生侧栏。
