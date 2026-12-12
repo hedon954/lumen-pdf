@@ -5,6 +5,8 @@ pub struct RemoteAsset {
     pub name: String,
     pub download_url: String,
     pub size_bytes: u64,
+    /// Raw `digest` from the release asset, such as `sha256:…`. Absent when the host omits it.
+    pub digest: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

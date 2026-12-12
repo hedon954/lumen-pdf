@@ -1,4 +1,4 @@
-use super::checksum::{checksum_name, disk_image_name, parse_checksum_body};
+use super::checksum::{asset_sha256, checksum_name, disk_image_name, parse_checksum_body};
 use super::entity::{AppUpdateFailure, AppUpdateOffer, AppUpdateStatus};
 use super::feed::{ReleaseFeed, ReleaseFeedError, RemoteRelease};
 use super::url::is_official_release_asset_url;
@@ -36,12 +36,23 @@ impl<F: ReleaseFeed> UpdateDomainService<F> {
         let Some(image) = release.asset_named(&image_name) else {
             return failed(AppUpdateFailure::MissingDiskImage);
         };
+        if !is_official_release_asset_url(&image.download_url, &image_name) {
+            return failed(AppUpdateFailure::UntrustedAssetUrl);
+        }
+        if let Some(digest) = image.digest.as_deref().and_then(asset_sha256) {
+            return available(
+                release,
+                &version,
+                &image.download_url,
+                digest,
+                image.size_bytes,
+            );
+        }
+
         let Some(checksum) = release.asset_named(&sum_name) else {
             return failed(AppUpdateFailure::MissingChecksum);
         };
-        if !is_official_release_asset_url(&image.download_url, &image_name)
-            || !is_official_release_asset_url(&checksum.download_url, &sum_name)
-        {
+        if !is_official_release_asset_url(&checksum.download_url, &sum_name) {
             return failed(AppUpdateFailure::UntrustedAssetUrl);
         }
 
@@ -67,15 +78,31 @@ impl<F: ReleaseFeed> UpdateDomainService<F> {
             return failed(AppUpdateFailure::InvalidChecksum);
         };
 
-        AppUpdateStatus::Available {
-            offer: AppUpdateOffer {
-                version,
-                notes: limit_notes(&release.notes),
-                download_url: image.download_url.clone(),
-                sha256: digest,
-                size_bytes: image.size_bytes,
-            },
-        }
+        available(
+            release,
+            &version,
+            &image.download_url,
+            digest,
+            image.size_bytes,
+        )
+    }
+}
+
+fn available(
+    release: &RemoteRelease,
+    version: &str,
+    download_url: &str,
+    sha256: String,
+    size_bytes: u64,
+) -> AppUpdateStatus {
+    AppUpdateStatus::Available {
+        offer: AppUpdateOffer {
+            version: version.to_string(),
+            notes: limit_notes(&release.notes),
+            download_url: download_url.to_string(),
+            sha256,
+            size_bytes,
+        },
     }
 }
 
@@ -150,6 +177,7 @@ mod tests {
                 "https://github.com/hedon954/lumen-pdf/releases/download/v{version}/{name}"
             ),
             size_bytes: size,
+            digest: None,
         }
     }
 
@@ -217,6 +245,78 @@ mod tests {
             }
             other => panic!("expected an update offer, got {other:?}"),
         }
+    }
+
+    #[tokio::test]
+    async fn image_digest_is_the_checksum_when_the_sidecar_cannot_be_read() {
+        let mut release = stable("1.0.41", "notes");
+        let image_digest = "ab".repeat(32);
+        release.assets[0].digest = Some(format!("SHA256:{image_digest}"));
+        release.assets.pop();
+        let mut feed = feed_for(vec![release]);
+        feed.checksums.clear();
+        let service = UpdateDomainService::new(feed);
+
+        match service.check("1.0.40").await {
+            AppUpdateStatus::Available { offer } => {
+                assert_eq!(offer.sha256, image_digest);
+                assert!(offer.download_url.ends_with("/LumenPDF-1.0.41.dmg"));
+            }
+            other => panic!("expected an update offer, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn malformed_image_digest_falls_back_to_the_checksum_file() {
+        let expected = digest();
+        for raw in [
+            format!("sha512:{}", "ab".repeat(32)),
+            "ab".repeat(32),
+            "sha256:abcd".to_string(),
+        ] {
+            let mut release = stable("1.0.34", "notes");
+            release.assets[0].digest = Some(raw);
+            let service = UpdateDomainService::new(feed_for(vec![release]));
+            match service.check("1.0.33").await {
+                AppUpdateStatus::Available { offer } => assert_eq!(offer.sha256, expected),
+                other => panic!("expected the checksum file, got {other:?}"),
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn checksum_file_digest_is_not_the_disk_image_digest() {
+        let mut release = stable("1.0.34", "notes");
+        release.assets[1].digest = Some(format!("sha256:{}", "ab".repeat(32)));
+        let url = release.assets[1].download_url.clone();
+        let mut feed = feed_for(vec![release]);
+        feed.checksums
+            .insert(url, Err(ReleaseFeedError::Unavailable("down".into())));
+        let service = UpdateDomainService::new(feed);
+
+        assert_eq!(
+            service.check("1.0.33").await,
+            AppUpdateStatus::Failed {
+                reason: AppUpdateFailure::ChecksumUnavailable,
+                detail: "down".to_string(),
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn untrusted_image_url_rejects_a_present_digest() {
+        let mut release = stable("1.0.34", "notes");
+        release.assets[0].download_url = "https://example.invalid/LumenPDF-1.0.34.dmg".into();
+        release.assets[0].digest = Some(format!("sha256:{}", digest()));
+        let service = UpdateDomainService::new(feed_for(vec![release]));
+
+        assert_eq!(
+            service.check("1.0.33").await,
+            AppUpdateStatus::Failed {
+                reason: AppUpdateFailure::UntrustedAssetUrl,
+                detail: String::new(),
+            }
+        );
     }
 
     #[tokio::test]

@@ -6,6 +6,7 @@ predecessor:
   - tdd/tdd-2026-11-24-note-overlay-update.md
 successor:
   - tdd/tdd-2026-11-27-system-proxy.md
+  - tdd/tdd-2026-12-12-update-checksum.md
 ---
 
 # 检查更新失败时说明接口错误并可以重试
@@ -21,7 +22,7 @@ GitHub 响应的分类和原文摘录在 `infrastructure/update`。domain 只把
 | `ReleaseFeedError` | `RateLimited(String)` 与 `Unavailable(String)` 都带上这次的具体文字 |
 | `AppUpdateCenter` | 手动失败时 `canRetryCheck`，成功或发现更新后清掉。「重试」再走 `checkManually` |
 
-连不上、超时和跳转被拒时，`detail` 用传输层错误原文。发布列表不是 JSON 时，`detail` 说明无法解析并带上正文开头。
+连不上、超时和跳转被拒时，`detail` 用传输层错误原文。发布列表不是 JSON 时，`detail` 说明无法解析并带上正文开头。后续修订：原文取错误链的内层原因，并去掉 URL 查询串，见 [tdd-2026-12-12-update-checksum.md](tdd-2026-12-12-update-checksum.md)。
 
 ## 测试
 

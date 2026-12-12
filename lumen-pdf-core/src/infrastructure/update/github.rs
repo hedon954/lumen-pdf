@@ -52,7 +52,7 @@ impl ReleaseFeed for GithubReleaseFeed {
             .header("X-GitHub-Api-Version", "2022-11-28")
             .send()
             .await
-            .map_err(|error| unavailable(error.to_string()))?;
+            .map_err(|error| unavailable(transport_detail(&error)))?;
         let bytes = read_limited(response, RELEASE_LIST_LIMIT).await?;
         let text =
             String::from_utf8(bytes).map_err(|_| unavailable("更新服务返回的内容不是文本"))?;
@@ -72,7 +72,7 @@ impl ReleaseFeed for GithubReleaseFeed {
             .header("Accept", "application/octet-stream")
             .send()
             .await
-            .map_err(|error| unavailable(error.to_string()))?;
+            .map_err(|error| unavailable(transport_detail(&error)))?;
         let bytes = read_limited(response, CHECKSUM_LIMIT).await?;
         String::from_utf8(bytes).map_err(|_| unavailable("校验文件不是文本"))
     }
@@ -117,6 +117,12 @@ fn parse_asset(value: &serde_json::Value) -> Option<RemoteAsset> {
             .get("size")
             .and_then(serde_json::Value::as_u64)
             .unwrap_or(0),
+        digest: value
+            .get("digest")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|digest| !digest.is_empty())
+            .map(str::to_string),
     })
 }
 
@@ -135,6 +141,36 @@ fn clip_detail(text: impl AsRef<str>) -> String {
         .chars()
         .take(DETAIL_CHAR_LIMIT)
         .collect()
+}
+
+/// Innermost cause first. Query strings are dropped so a signed redirect is not shown.
+pub(crate) fn transport_detail(error: &dyn std::error::Error) -> String {
+    let mut messages = Vec::new();
+    let mut current = Some(error);
+    while let Some(err) = current {
+        messages.push(strip_query(&err.to_string()));
+        current = err.source();
+    }
+    messages.reverse();
+    clip_detail(messages.join(": "))
+}
+
+fn strip_query(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(character) = chars.next() {
+        if character == '?' {
+            for next in chars.by_ref() {
+                if next.is_whitespace() || next == ')' {
+                    out.push(next);
+                    break;
+                }
+            }
+        } else {
+            out.push(character);
+        }
+    }
+    out
 }
 
 /// GitHub's own `message`, prefixed with the HTTP status. Empty bodies keep the status.
@@ -203,7 +239,7 @@ async fn read_limited(
     let mut body = Vec::new();
     let mut stream = response.bytes_stream();
     while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|error| unavailable(error.to_string()))?;
+        let chunk = chunk.map_err(|error| unavailable(transport_detail(&error)))?;
         if body.len().saturating_add(chunk.len()) > max_bytes {
             return Err(unavailable("更新服务返回的内容过长"));
         }
@@ -240,9 +276,12 @@ impl Error for RejectedRedirect {}
 
 #[cfg(test)]
 mod tests {
-    use super::{api_error_detail, is_rate_limited, parse_release_list, RELEASES_URL};
+    use super::{
+        api_error_detail, is_rate_limited, parse_release_list, transport_detail, RELEASES_URL,
+    };
     use crate::domain::update::is_github_releases_api_url;
     use reqwest::StatusCode;
+    use std::fmt;
 
     #[test]
     fn exhausted_quota_is_not_a_connection_failure() {
@@ -272,6 +311,42 @@ mod tests {
         assert_eq!(api_error_detail(StatusCode::BAD_GATEWAY, b""), "HTTP 502");
     }
 
+    #[derive(Debug)]
+    struct InnerReason;
+    impl fmt::Display for InnerReason {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("rejected update redirect")
+        }
+    }
+    impl std::error::Error for InnerReason {}
+
+    #[derive(Debug)]
+    struct SignedRedirect {
+        inner: InnerReason,
+    }
+    impl fmt::Display for SignedRedirect {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str(
+                "error sending request for url (https://release-assets.githubusercontent.com/a?sig=secret)",
+            )
+        }
+    }
+    impl std::error::Error for SignedRedirect {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&self.inner)
+        }
+    }
+
+    #[test]
+    fn transport_detail_leads_with_the_inner_reason_and_drops_the_query() {
+        assert_eq!(
+            transport_detail(&SignedRedirect {
+                inner: InnerReason,
+            }),
+            "rejected update redirect: error sending request for url (https://release-assets.githubusercontent.com/a)"
+        );
+    }
+
     #[test]
     fn releases_endpoint_stays_on_the_official_api() {
         assert!(is_github_releases_api_url(RELEASES_URL));
@@ -289,7 +364,8 @@ mod tests {
                     {
                         "name": "LumenPDF-1.0.34.dmg",
                         "browser_download_url": "https://github.com/hedon954/lumen-pdf/releases/download/v1.0.34/LumenPDF-1.0.34.dmg",
-                        "size": 99
+                        "size": 99,
+                        "digest": "sha256:abcd"
                     },
                     {
                         "name": " ",
@@ -314,6 +390,7 @@ mod tests {
         assert_eq!(releases[0].notes, "说明");
         assert_eq!(releases[0].assets.len(), 1);
         assert_eq!(releases[0].assets[0].size_bytes, 99);
+        assert_eq!(releases[0].assets[0].digest.as_deref(), Some("sha256:abcd"));
         assert!(!releases[0].draft);
     }
 }

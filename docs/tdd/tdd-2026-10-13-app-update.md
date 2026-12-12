@@ -7,6 +7,7 @@ predecessor:
 successor:
   - tdd/tdd-2026-11-24-note-overlay-update.md
   - tdd/tdd-2026-11-24-keychain-rebuild-access.md
+  - tdd/tdd-2026-12-12-update-checksum.md
 ---
 
 # 应用内检查更新并原地替换
@@ -17,7 +18,7 @@ successor:
 
 | 模块 | 职责 |
 | --- | --- |
-| `domain/update` | 解析 `1.0.33` / `v1.0.33`，按数字比较；只选最新的非草稿、非预发布版本；磁盘映像必须叫 `LumenPDF-<version>.dmg`，校验文件必须叫 `LumenPDF-<version>.dmg.sha256` |
+| `domain/update` | 解析 `1.0.33` / `v1.0.33`，按数字比较；只选最新的非草稿、非预发布版本；磁盘映像必须叫 `LumenPDF-<version>.dmg`，校验文件必须叫 `LumenPDF-<version>.dmg.sha256`。后续修订：映像自带 SHA-256 时不再依赖该校验文件，见 [tdd-2026-12-12-update-checksum.md](tdd-2026-12-12-update-checksum.md) |
 | `infrastructure/update` | 请求最近 20 条 `api.github.com/repos/hedon954/lumen-pdf/releases`，拒绝跳转到官方发布主机以外的地址 |
 | `AppUpdateCenter` | 启动检查间隔、菜单和设置共用的状态 |
 | `AppUpdateInstaller` | 下载、SHA-256、`hdiutil`、退出后替换 |
@@ -37,7 +38,7 @@ successor:
 5. 写出 `swap.sh`，用 `nohup` 脱离当前进程。脚本等当前 pid 自己退出，让已有的退出保存先写完阅读位置，再把原 bundle 改名为 `LumenPDF.app.previous`，并用 `ditto` 放入新副本。`ditto` 失败时把旧副本移回。成功后去掉 `com.apple.quarantine`，删除备份，并 `open` 新副本。30 秒内进程仍未退出则放弃替换。后续修订：助手必须完全脱离，等待延长到 120 秒并在僵死时结束旧进程，见 [tdd-2026-11-24-note-overlay-update.md](tdd-2026-11-24-note-overlay-update.md)。
 6. 下次启动删除 `.previous` 和临时目录里的 `LumenPDF-update-*`。日志写在 `~/Library/Logs/LumenPDF/update.log`。
 
-`scripts/package-dmg.sh` 在 DMG 旁写出只含摘要的 `.dmg.sha256`。Release workflow 把这两个文件一起传到 GitHub Release。没有校验文件的发布不会被安装。
+`scripts/package-dmg.sh` 在 DMG 旁写出只含摘要的 `.dmg.sha256`。Release workflow 把这两个文件一起传到 GitHub Release。没有校验文件的发布不会被安装。后续修订：发布信息里磁盘映像已有 `sha256` 摘要时，没有旁路校验文件也可以安装，见 [tdd-2026-12-12-update-checksum.md](tdd-2026-12-12-update-checksum.md)。
 
 ## 验证
 

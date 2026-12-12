@@ -66,6 +66,7 @@ PRD 记录**用户可感知的行为与验收标准**。TDD 记录**如何实现
 | v1.0.40 | 2026-11-27 | 文库与阅读切换 | [prd-2026-11-27-library-tabs.md](prd/prd-2026-11-27-library-tabs.md) | [tdd-2026-11-27-library-tabs.md](tdd/tdd-2026-11-27-library-tabs.md) |
 | v1.0.40 | 2026-11-27 | 设置窗口侧栏开关 | [prd-2026-11-27-settings-sidebar-toggle.md](prd/prd-2026-11-27-settings-sidebar-toggle.md) | [tdd-2026-11-27-settings-sidebar-toggle.md](tdd/tdd-2026-11-27-settings-sidebar-toggle.md) |
 | v1.0.41 | 2026-12-09 | 目录、语法、音标、笔记气泡与浮窗 | [prd-2026-12-09-outline-grammar-notes.md](prd/prd-2026-12-09-outline-grammar-notes.md) | [tdd/tdd-2026-12-09-outline-grammar-notes.md](tdd/tdd-2026-12-09-outline-grammar-notes.md) |
+| v1.0.42 | 2026-12-12 | 检查更新使用发布信息里的校验值 | [prd-2026-12-12-update-checksum.md](prd/prd-2026-12-12-update-checksum.md) | [tdd-2026-12-12-update-checksum.md](tdd/tdd-2026-12-12-update-checksum.md) |
 
 未单独成对的发布：
 
@@ -171,6 +172,7 @@ v1.0.9 开发者 make upgrade 替换 /Applications
   → v1.0.38 检查失败时附上接口原文，并可以重试
   → v1.0.39 检查更新和翻译跟随当前系统代理，端口不写死
   → v1.0.40 设置窗口改用原生分栏，展开侧栏不再跳动
+  → v1.0.42 检查更新使用发布信息里磁盘映像的 SHA-256；传输失败时附上不含签名的具体原因
 ```
 
 ## 其他文档
