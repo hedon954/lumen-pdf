@@ -5,6 +5,8 @@ prd: prd/prd-2026-12-12-update-checksum.md
 predecessor:
   - tdd/tdd-2026-10-13-app-update.md
   - tdd/tdd-2026-11-25-update-rate-limit.md
+successor:
+  - tdd/tdd-2026-12-13-update-download-route.md
 ---
 
 # 检查更新使用发布信息里的校验值
@@ -19,7 +21,7 @@ predecessor:
 
 ## 边界
 
-Swift 的下载、本地 SHA-256 比对和 UniFFI 上的 `sha256` 字段保持不变。摘要的选择在 domain。
+Swift 的下载、本地 SHA-256 比对和 UniFFI 上的 `sha256` 字段保持不变。后续修订：磁盘映像改由 Rust 按代理再直连写入磁盘，见 [tdd-2026-12-13-update-download-route.md](tdd-2026-12-13-update-download-route.md)。本地 SHA-256 比对和 `sha256` 字段仍保留。摘要的选择在 domain。
 
 | 模块 | 职责 |
 | --- | --- |

@@ -1,3 +1,5 @@
+use thiserror::Error;
+
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct AppUpdateOffer {
     pub version: String,
@@ -30,4 +32,16 @@ pub enum AppUpdateStatus {
         reason: AppUpdateFailure,
         detail: String,
     },
+}
+
+#[derive(Debug, Error, uniffi::Error)]
+pub enum UpdateDownloadError {
+    #[error("更新地址不受信任")]
+    UntrustedUrl,
+    #[error("已取消更新")]
+    Cancelled,
+    #[error("安装包校验失败")]
+    ChecksumMismatch,
+    #[error("{detail}")]
+    Failed { detail: String },
 }

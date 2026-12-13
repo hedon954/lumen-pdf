@@ -4,6 +4,8 @@ date: 2026-11-27
 tdd: tdd/tdd-2026-11-27-system-proxy.md
 predecessor:
   - prd/prd-2026-11-25-update-rate-limit.md
+successor:
+  - prd/prd-2026-12-13-update-download-route.md
 ---
 
 # 检查更新和翻译跟随系统代理
@@ -23,7 +25,7 @@ predecessor:
 
 ## 非目标
 
-不在应用里填写代理主机和端口。不保存代理密码，也不读取钥匙串里的代理密码。不改下载安装包的方式，下载仍由系统网络栈完成。
+不在应用里填写代理主机和端口。不保存代理密码，也不读取钥匙串里的代理密码。不改下载安装包的方式，下载仍由系统网络栈完成。后续修订：安装包下载改为同一套代理规则，并在代理失败时再直连一次，见 [prd-2026-12-13-update-download-route.md](prd-2026-12-13-update-download-route.md)。
 
 ## 验收
 

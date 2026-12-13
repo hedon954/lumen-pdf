@@ -24,15 +24,7 @@ impl GithubReleaseFeed {
             .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(20))
             .user_agent("LumenPDF")
-            .redirect(reqwest::redirect::Policy::custom(|attempt| {
-                if attempt.previous().len() >= 10
-                    || !is_allowed_update_transport_url(attempt.url().as_str())
-                {
-                    attempt.error(RejectedRedirect)
-                } else {
-                    attempt.follow()
-                }
-            }))
+            .redirect(update_redirect_policy())
             .build()
             .ok()?;
         Some(Self { client })
@@ -155,22 +147,20 @@ pub(crate) fn transport_detail(error: &dyn std::error::Error) -> String {
     clip_detail(messages.join(": "))
 }
 
-fn strip_query(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars();
-    while let Some(character) = chars.next() {
-        if character == '?' {
-            for next in chars.by_ref() {
-                if next.is_whitespace() || next == ')' {
-                    out.push(next);
-                    break;
-                }
-            }
+pub(crate) fn update_redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= 10
+            || !is_allowed_update_transport_url(attempt.url().as_str())
+        {
+            attempt.error(RejectedRedirect)
         } else {
-            out.push(character);
+            attempt.follow()
         }
-    }
-    out
+    })
+}
+
+fn strip_query(text: &str) -> String {
+    crate::domain::update::redact_signed_query(text)
 }
 
 /// GitHub's own `message`, prefixed with the HTTP status. Empty bodies keep the status.

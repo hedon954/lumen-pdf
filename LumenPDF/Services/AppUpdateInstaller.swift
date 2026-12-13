@@ -4,7 +4,7 @@ import Foundation
 
 enum AppUpdateInstallFailure: Error {
     case untrustedURL
-    case downloadFailed
+    case downloadFailed(String)
     case checksumMismatch
     case mountFailed(publishedToDownloads: Bool)
     case bundleMissing
@@ -39,21 +39,19 @@ enum AppUpdateInstaller {
 private final class InstallSession: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false
-    private var task: URLSessionTask?
 
     func cancel() {
         lock.lock()
         cancelled = true
-        let task = self.task
         lock.unlock()
-        task?.cancel()
+        BridgeService.shared.cancelAppUpdateDownload()
     }
 
     func begin() {
         lock.lock()
         cancelled = false
-        task = nil
         lock.unlock()
+        BridgeService.shared.beginAppUpdateDownload()
     }
 
     func install(
@@ -83,11 +81,10 @@ private final class InstallSession: @unchecked Sendable {
             let staged = root.appendingPathComponent("LumenPDF.app", isDirectory: true)
             try launchSwap(target: facts.bundlePath, staged: staged)
             return true
+        } catch let failure as AppUpdateInstallFailure {
+            throw failure
         } catch {
-            if error is AppUpdateInstallFailure {
-                throw error
-            }
-            throw AppUpdateInstallFailure.downloadFailed
+            throw AppUpdateInstallFailure.downloadFailed("")
         }
     }
 
@@ -105,26 +102,40 @@ private final class InstallSession: @unchecked Sendable {
         to destination: URL,
         onProgress: @escaping @Sendable (Double) -> Void
     ) async throws {
-        guard let url = URL(string: payload.downloadURL),
-              BridgeService.shared.isOfficialReleaseAssetURL(payload.downloadURL, fileName: payload.diskImageName) else {
+        guard URL(string: payload.downloadURL) != nil,
+              BridgeService.shared.isOfficialReleaseAssetURL(
+                payload.downloadURL, fileName: payload.diskImageName) else {
             throw AppUpdateInstallFailure.untrustedURL
         }
-        let downloader = DiskImageDownload(expectedBytes: payload.sizeBytes, onProgress: onProgress)
         try throwIfCancelled()
-        try await downloader.save(url, to: destination) { [weak self] task in
-            self?.track(task)
+        do {
+            try await BridgeService.shared.downloadAppUpdate(
+                url: payload.downloadURL,
+                fileName: payload.diskImageName,
+                destinationPath: destination.path,
+                expectedBytes: payload.sizeBytes,
+                expectedSha256: payload.sha256,
+                onProgress: onProgress
+            )
+        } catch let error as UpdateDownloadError {
+            throw Self.installFailure(error)
+        } catch let failure as AppUpdateInstallFailure {
+            throw failure
+        } catch {
+            throw AppUpdateInstallFailure.downloadFailed(error.localizedDescription)
         }
     }
 
-    private func track(_ task: URLSessionTask) {
-        lock.lock()
-        let shouldCancel = cancelled
-        self.task = task
-        lock.unlock()
-        if shouldCancel {
-            task.cancel()
-        } else {
-            task.resume()
+    private static func installFailure(_ error: UpdateDownloadError) -> AppUpdateInstallFailure {
+        switch error {
+        case .UntrustedUrl:
+            return .untrustedURL
+        case .Cancelled:
+            return .cancelled
+        case .ChecksumMismatch:
+            return .checksumMismatch
+        case .Failed(let detail):
+            return .downloadFailed(detail)
         }
     }
 
@@ -298,114 +309,5 @@ private enum UpdateDigest {
             hasher.update(data: data)
         }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
-    }
-}
-
-private final class DiskImageDownload: NSObject, URLSessionDownloadDelegate, URLSessionTaskDelegate {
-    private let expectedBytes: UInt64
-    private let onProgress: @Sendable (Double) -> Void
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<URL, Error>?
-    private var destination: URL?
-    private var rejectedRedirect = false
-    private var didFinish = false
-    private var session: URLSession?
-
-    init(expectedBytes: UInt64, onProgress: @escaping @Sendable (Double) -> Void) {
-        self.expectedBytes = expectedBytes
-        self.onProgress = onProgress
-    }
-
-    func save(
-        _ url: URL,
-        to destination: URL,
-        onTask: (URLSessionTask) -> Void
-    ) async throws {
-        self.destination = destination
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 60
-        configuration.timeoutIntervalForResource = 30 * 60
-        let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
-        self.session = session
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
-            self.continuation = continuation
-            onTask(session.downloadTask(with: url))
-        }
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didWriteData bytesWritten: Int64,
-        totalBytesWritten: Int64,
-        totalBytesExpectedToWrite: Int64
-    ) {
-        let total = totalBytesExpectedToWrite > 0 ? Double(totalBytesExpectedToWrite) : Double(expectedBytes)
-        guard total > 0 else { return }
-        onProgress(min(1, Double(totalBytesWritten) / total))
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        downloadTask: URLSessionDownloadTask,
-        didFinishDownloadingTo location: URL
-    ) {
-        didFinish = true
-        guard let destination else {
-            finish(.failure(AppUpdateInstallFailure.downloadFailed))
-            return
-        }
-        do {
-            if FileManager.default.fileExists(atPath: destination.path) {
-                try FileManager.default.removeItem(at: destination)
-            }
-            try FileManager.default.moveItem(at: location, to: destination)
-            finish(.success(destination))
-        } catch {
-            finish(.failure(AppUpdateInstallFailure.downloadFailed))
-        }
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        didCompleteWithError error: Error?
-    ) {
-        if let error {
-            if rejectedRedirect {
-                finish(.failure(AppUpdateInstallFailure.untrustedURL))
-            } else if let urlError = error as? URLError, urlError.code == .cancelled {
-                finish(.failure(AppUpdateInstallFailure.cancelled))
-            } else {
-                finish(.failure(AppUpdateInstallFailure.downloadFailed))
-            }
-        } else if !didFinish {
-            finish(.failure(AppUpdateInstallFailure.downloadFailed))
-        }
-        session.finishTasksAndInvalidate()
-    }
-
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest,
-        completionHandler: @escaping (URLRequest?) -> Void
-    ) {
-        guard let url = request.url,
-              BridgeService.shared.isTrustedUpdateURL(url.absoluteString) else {
-            rejectedRedirect = true
-            completionHandler(nil)
-            return
-        }
-        completionHandler(request)
-    }
-
-    private func finish(_ result: Result<URL, Error>) {
-        lock.lock()
-        let continuation = self.continuation
-        self.continuation = nil
-        lock.unlock()
-        continuation?.resume(with: result)
     }
 }

@@ -4,6 +4,8 @@ date: 2026-11-27
 prd: prd/prd-2026-11-27-system-proxy.md
 predecessor:
   - tdd/tdd-2026-11-25-update-rate-limit.md
+successor:
+  - tdd/tdd-2026-12-13-update-download-route.md
 ---
 
 # 检查更新和翻译跟随系统代理
@@ -12,7 +14,7 @@ predecessor:
 
 代理选择在 `infrastructure/net/proxy.rs`。`choose_proxy` 不做 I/O：环境变量优先，否则用调用方传入的系统代理。macOS 上每次请求调用 `CFNetworkCopyProxiesForURL`，所以端口和开关都是当时的系统设置，不是进程启动时的快照。
 
-检查更新的客户端和翻译共用的客户端都经过 `configure`。加上 `reqwest` 的 `socks`，才能使用 SOCKS 地址。
+检查更新的客户端和翻译共用的客户端都经过 `configure`。加上 `reqwest` 的 `socks`，才能使用 SOCKS 地址。后续修订：安装包下载也用这个选择；代理路线失败后再直连，见 [tdd-2026-12-13-update-download-route.md](tdd-2026-12-13-update-download-route.md)。
 
 | 系统返回 | 实际使用 |
 | --- | --- |

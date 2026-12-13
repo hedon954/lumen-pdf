@@ -36,8 +36,11 @@ enum AppUpdateCopy {
         switch failure {
         case .untrustedURL:
             return "更新地址不受信任，已取消更新。"
-        case .downloadFailed:
-            return "下载更新失败。"
+        case .downloadFailed(let detail):
+            let summary = "下载更新失败。"
+            let trimmed = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return summary }
+            return summary + "\n\n" + trimmed
         case .checksumMismatch:
             return "安装包校验失败，已取消更新。"
         case .mountFailed(let published):

@@ -8,13 +8,14 @@ successor:
   - tdd/tdd-2026-11-24-note-overlay-update.md
   - tdd/tdd-2026-11-24-keychain-rebuild-access.md
   - tdd/tdd-2026-12-12-update-checksum.md
+  - tdd/tdd-2026-12-13-update-download-route.md
 ---
 
 # 应用内检查更新并原地替换
 
 ## 边界
 
-版本比较、稳定版选择、发布地址和校验解析在 Rust domain。GitHub 发布列表的读取在 infrastructure。Swift 只负责 macOS 上的下载、挂载、替换和重新打开。检查更新不依赖 LLM 初始化。
+版本比较、稳定版选择、发布地址和校验解析在 Rust domain。GitHub 发布列表的读取在 infrastructure。Swift 只负责 macOS 上的下载、挂载、替换和重新打开。后续修订：磁盘映像下载改到 infrastructure，Swift 仍负责挂载、替换和重新打开，见 [tdd-2026-12-13-update-download-route.md](tdd-2026-12-13-update-download-route.md)。检查更新不依赖 LLM 初始化。
 
 | 模块 | 职责 |
 | --- | --- |

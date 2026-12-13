@@ -11,7 +11,7 @@ use crate::domain::translation::entity::{
     ImageAttachment, ImageInputCapability, TranslationRequest, TranslationResult,
 };
 use crate::domain::translation::repository::StreamProgress;
-use crate::domain::update::{AppUpdateFailure, AppUpdateStatus};
+use crate::domain::update::{AppUpdateFailure, AppUpdateStatus, UpdateDownloadError};
 use crate::domain::vocabulary::entity::{
     SaveVocabularyRequest, UpdateVocabularyRequest, VocabularyEntry,
 };
@@ -490,6 +490,50 @@ pub fn is_trusted_update_url(url: String) -> bool {
 #[uniffi::export]
 pub fn is_official_release_asset_url(url: String, file_name: String) -> bool {
     crate::domain::update::is_official_release_asset_url(&url, &file_name)
+}
+
+/// Starts a new disk-image download generation. A cancel from the previous
+/// attempt does not apply. Does not require `initialize`.
+#[uniffi::export]
+pub fn begin_app_update_download() {
+    crate::infrastructure::update::begin_download();
+}
+
+/// Cancels the download generation started by `begin_app_update_download`.
+#[uniffi::export]
+pub fn cancel_app_update_download() {
+    crate::infrastructure::update::cancel_download();
+}
+
+/// Progress for the disk-image download. `fraction` is from 0 to 1.
+/// Invoked on a background thread; do not block.
+#[uniffi::export(with_foreign)]
+pub trait UpdateDownloadCallback: Send + Sync {
+    fn on_progress(&self, fraction: f64);
+}
+
+/// Download an official release disk image to `destination_path`.
+/// Uses the same proxy selection as update checks. When a proxy is configured
+/// and that attempt fails transport or checksum, retries once directly.
+/// Does not require `initialize`.
+#[uniffi::export(async_runtime = "tokio")]
+pub async fn download_app_update(
+    url: String,
+    file_name: String,
+    destination_path: String,
+    expected_bytes: u64,
+    expected_sha256: String,
+    callback: Arc<dyn UpdateDownloadCallback>,
+) -> Result<(), UpdateDownloadError> {
+    crate::infrastructure::update::download_release_asset(
+        &url,
+        &file_name,
+        Path::new(&destination_path),
+        expected_bytes,
+        &expected_sha256,
+        move |fraction| callback.on_progress(fraction),
+    )
+    .await
 }
 
 /// Compare the running version with the latest stable GitHub release.

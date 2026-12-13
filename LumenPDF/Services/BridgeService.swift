@@ -506,6 +506,34 @@ final class BridgeService {
         _isOfficialReleaseAssetUrl(url, fileName)
     }
 
+    func beginAppUpdateDownload() {
+        LumenPDF.beginAppUpdateDownload()
+    }
+
+    func cancelAppUpdateDownload() {
+        LumenPDF.cancelAppUpdateDownload()
+    }
+
+    /// Downloads an official disk image. `onProgress` may run off the main actor.
+    func downloadAppUpdate(
+        url: String,
+        fileName: String,
+        destinationPath: String,
+        expectedBytes: UInt64,
+        expectedSha256: String,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws {
+        let receiver = UpdateDownloadReceiver(onProgress: onProgress)
+        try await LumenPDF.downloadAppUpdate(
+            url: url,
+            fileName: fileName,
+            destinationPath: destinationPath,
+            expectedBytes: expectedBytes,
+            expectedSha256: expectedSha256,
+            callback: receiver
+        )
+    }
+
     func exportNotesMarkdown(pdfPath: String? = nil) -> String {
         let notes: [NoteEntry]
         if let pdfPath {
@@ -550,5 +578,18 @@ private final class TranslationStreamReceiver: TranslationStreamCallback {
         Task { @MainActor in
             self.onPartial(snapshot)
         }
+    }
+}
+
+/// Forwards disk-image download progress. Rust calls this off the main actor.
+private final class UpdateDownloadReceiver: UpdateDownloadCallback, @unchecked Sendable {
+    private let report: @Sendable (Double) -> Void
+
+    init(onProgress: @escaping @Sendable (Double) -> Void) {
+        self.report = onProgress
+    }
+
+    func onProgress(fraction: Double) {
+        report(fraction)
     }
 }

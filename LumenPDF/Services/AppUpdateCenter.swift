@@ -156,7 +156,7 @@ final class AppUpdateCenter: ObservableObject {
             report(AppUpdateCopy.installFailure(failure), modal: !showsSheet)
         } catch {
             activity = .idle
-            report(AppUpdateCopy.installFailure(.downloadFailed), modal: !showsSheet)
+            report(AppUpdateCopy.installFailure(.downloadFailed("")), modal: !showsSheet)
         }
     }
 
