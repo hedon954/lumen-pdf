@@ -55,8 +55,9 @@ final class PDFCoverThumbnailCache {
             if let cached = self.cache.object(forKey: key as NSString) {
                 return cached
             }
-            await Task.yield()
-            let image = Self.render(filePath: filePath, fitting: fitting)
+            // Render off the main thread: loading a large PDFDocument on
+            // MainActor freezes the UI when many library rows request covers.
+            let image = await Self.renderOffMainThread(filePath: filePath, fitting: fitting)
             if let image {
                 self.cache.setObject(image, forKey: key as NSString)
             }
@@ -79,7 +80,18 @@ final class PDFCoverThumbnailCache {
         )
     }
 
-    private static func render(filePath: String, fitting: CGSize) -> NSImage? {
+    nonisolated private static func renderOffMainThread(
+        filePath: String,
+        fitting: CGSize
+    ) async -> NSImage? {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: Self.render(filePath: filePath, fitting: fitting))
+            }
+        }
+    }
+
+    nonisolated private static func render(filePath: String, fitting: CGSize) -> NSImage? {
         guard let document = PDFKitView.loadDocument(filePath: filePath),
               let page = document.page(at: 0)
         else {
