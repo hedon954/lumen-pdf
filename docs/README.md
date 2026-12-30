@@ -68,6 +68,7 @@ PRD 记录**用户可感知的行为与验收标准**。TDD 记录**如何实现
 | v1.0.41 | 2026-12-09 | 目录、语法、音标、笔记气泡与浮窗 | [prd-2026-12-09-outline-grammar-notes.md](prd/prd-2026-12-09-outline-grammar-notes.md) | [tdd/tdd-2026-12-09-outline-grammar-notes.md](tdd/tdd-2026-12-09-outline-grammar-notes.md) |
 | v1.0.42 | 2026-12-12 | 检查更新使用发布信息里的校验值 | [prd-2026-12-12-update-checksum.md](prd/prd-2026-12-12-update-checksum.md) | [tdd-2026-12-12-update-checksum.md](tdd/tdd-2026-12-12-update-checksum.md) |
 | v1.0.43 | 2026-12-13 | 下载更新兼容代理和直连 | [prd-2026-12-13-update-download-route.md](prd/prd-2026-12-13-update-download-route.md) | [tdd-2026-12-13-update-download-route.md](tdd/tdd-2026-12-13-update-download-route.md) |
+| unreleased | 2026-12-30 | 独立分发与永久买断（评审稿） | [prd-2026-12-30-direct-sale.md](prd/prd-2026-12-30-direct-sale.md) | [tdd-2026-12-30-direct-sale.md](tdd/tdd-2026-12-30-direct-sale.md) |
 
 未单独成对的发布：
 
@@ -176,6 +177,11 @@ v1.0.9 开发者 make upgrade 替换 /Applications
   → v1.0.42 检查更新使用发布信息里磁盘映像的 SHA-256；传输失败时附上不含签名的具体原因
   → v1.0.43 下载安装包跟随系统代理；代理失败或摘要不符时再直连
 ```
+
+### 购买与授权
+
+- [渠道调研](plan/research-2026-12-30-direct-sale.md)比较大陆个人开发者可选的结账、发码与分发路径，列出首笔交易前需实测的条件。
+- unreleased（提案）独立分发渠道采用 72 小时全功能试用与 ¥9.90 永久买断。单一安装包，激活码本机验证，模型 Key 由用户提供。旧版留在原更新源。
 
 ## 其他文档
 
